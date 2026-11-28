@@ -2905,6 +2905,19 @@ export type Database = {
         Returns: number
       }
       gen_verification_code: { Args: never; Returns: string }
+      get_assessment_questions_for_staff: {
+        Args: { _assessment_id: string }
+        Returns: {
+          assessment_id: string
+          enunciado: string
+          id: string
+          opciones: Json
+          orden: number
+          puntaje: number
+          respuesta_correcta: string
+          tipo: string
+        }[]
+      }
       get_assessment_questions_for_student: {
         Args: { _assessment_id: string }
         Returns: {

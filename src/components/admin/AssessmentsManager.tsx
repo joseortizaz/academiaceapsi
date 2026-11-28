@@ -18,11 +18,8 @@ import {
 import {
   AdminPageHeader, CreateButton, EditButton, DeleteButton, FormDialog, EmptyState,
 } from "@/components/admin/AdminUI";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog";
-import { ListChecks, Trash2, Plus } from "lucide-react";
-import { AiQuizGenerator } from "@/components/ai/AiQuizGenerator";
+import { ListChecks } from "lucide-react";
+import { QuestionsDialog } from "@/components/admin/QuestionsDialog";
 
 type Assessment = {
   id?: string;
@@ -37,17 +34,6 @@ type Assessment = {
   duracion_minutos: number | null;
   fecha_limite: string | null;
   publicado: boolean;
-};
-
-type Question = {
-  id?: string;
-  assessment_id?: string;
-  enunciado: string;
-  tipo: "opcion_multiple" | "verdadero_falso" | "respuesta_corta" | "desarrollo";
-  opciones: string[] | null;
-  respuesta_correcta: string;
-  puntaje: number;
-  orden: number;
 };
 
 const empty = (programa_id: string): Assessment => ({
@@ -214,8 +200,8 @@ export function AssessmentsManager({ scope }: Props) {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button size="sm" variant="ghost" onClick={() => setQOpen(a)}>
-                      <ListChecks className="h-4 w-4" />
+                    <Button size="sm" variant="outline" onClick={() => setQOpen(a)}>
+                      <ListChecks className="mr-1 h-4 w-4" /> Preguntas
                     </Button>
                     <EditButton onClick={() => { setEditing(a); setOpen(true); }} />
                     <DeleteButton onConfirm={() => remove(a.id!)} label="esta evaluación" />
@@ -318,178 +304,5 @@ export function AssessmentsManager({ scope }: Props) {
         <QuestionsDialog assessment={qOpen} onClose={() => setQOpen(null)} />
       )}
     </div>
-  );
-}
-
-function QuestionsDialog({ assessment, onClose }: { assessment: Assessment; onClose: () => void }) {
-  const qc = useQueryClient();
-  const qkey = ["assessment-questions", assessment.id];
-  const [draft, setDraft] = useState<Question>({
-    enunciado: "", tipo: "opcion_multiple", opciones: ["", "", "", ""],
-    respuesta_correcta: "", puntaje: 1, orden: 0,
-  });
-
-  const questionsQ = useQuery({
-    queryKey: qkey,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("assessment_questions").select("*")
-        .eq("assessment_id", assessment.id!).order("orden");
-      if (error) throw error;
-      return data as Question[];
-    },
-    enabled: !!assessment.id,
-  });
-
-  const addQuestion = async () => {
-    if (!draft.enunciado.trim()) { toast.error("Escribe el enunciado"); return; }
-    const orden = (questionsQ.data?.length ?? 0) + 1;
-    const payload = {
-      ...draft, assessment_id: assessment.id!, orden,
-      opciones: draft.tipo === "opcion_multiple" ? draft.opciones : null,
-    };
-    const { error } = await supabase.from("assessment_questions").insert(payload as never);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Pregunta agregada");
-    setDraft({ enunciado: "", tipo: "opcion_multiple", opciones: ["", "", "", ""], respuesta_correcta: "", puntaje: 1, orden: 0 });
-    qc.invalidateQueries({ queryKey: qkey });
-  };
-
-  const removeQuestion = async (id: string) => {
-    const { error } = await supabase.from("assessment_questions").delete().eq("id", id);
-    if (error) { toast.error(error.message); return; }
-    qc.invalidateQueries({ queryKey: qkey });
-  };
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>Preguntas — {assessment.titulo}</DialogTitle>
-        </DialogHeader>
-
-        <div className="flex justify-end">
-          <AiQuizGenerator
-            assessmentId={assessment.id!}
-            startingOrder={(questionsQ.data?.length ?? 0) + 1}
-            onImported={() => qc.invalidateQueries({ queryKey: qkey })}
-          />
-        </div>
-
-        <div className="space-y-3">
-          {(questionsQ.data ?? []).map((q, i) => (
-            <div key={q.id} className="rounded-md border p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1">
-                  <div className="text-xs text-muted-foreground">Pregunta {i + 1} · {q.puntaje} pts · {q.tipo}</div>
-                  <div className="font-medium">{q.enunciado}</div>
-                  {q.tipo === "opcion_multiple" && q.opciones && (
-                    <ul className="mt-2 list-disc pl-5 text-sm">
-                      {q.opciones.map((o, idx) => (
-                        <li key={idx} className={o === q.respuesta_correcta ? "font-semibold text-primary" : ""}>{o}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {q.tipo === "verdadero_falso" && (
-                    <div className="mt-1 text-sm">Respuesta: <span className="font-semibold">{q.respuesta_correcta}</span></div>
-                  )}
-                </div>
-                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removeQuestion(q.id!)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ))}
-          {(questionsQ.data ?? []).length === 0 && (
-            <p className="text-sm text-muted-foreground">Aún no hay preguntas. Agrega la primera abajo.</p>
-          )}
-        </div>
-
-        <div className="mt-4 space-y-3 rounded-md border bg-muted/30 p-4">
-          <div className="text-sm font-semibold">Agregar pregunta</div>
-          <div>
-            <Label>Enunciado</Label>
-            <Textarea value={draft.enunciado} onChange={(e) => setDraft({ ...draft, enunciado: e.target.value })} rows={2} />
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            <div>
-              <Label>Tipo</Label>
-              <Select value={draft.tipo} onValueChange={(v) => setDraft({ ...draft, tipo: v as Question["tipo"], respuesta_correcta: "" })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="opcion_multiple">Opción múltiple</SelectItem>
-                  <SelectItem value="verdadero_falso">Verdadero / Falso</SelectItem>
-                  <SelectItem value="respuesta_corta">Respuesta corta</SelectItem>
-                  <SelectItem value="desarrollo">Desarrollo</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Puntaje</Label>
-              <Input type="number" min={1} value={draft.puntaje}
-                onChange={(e) => setDraft({ ...draft, puntaje: Number(e.target.value) })} />
-            </div>
-          </div>
-
-          {draft.tipo === "opcion_multiple" && (
-            <div className="space-y-2">
-              <Label>Opciones (marca la correcta)</Label>
-              {draft.opciones?.map((opt, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="correct"
-                    checked={draft.respuesta_correcta === opt && opt !== ""}
-                    onChange={() => setDraft({ ...draft, respuesta_correcta: opt })}
-                  />
-                  <Input
-                    placeholder={`Opción ${i + 1}`}
-                    value={opt}
-                    onChange={(e) => {
-                      const next = [...(draft.opciones ?? [])];
-                      const prev = next[i];
-                      next[i] = e.target.value;
-                      setDraft({
-                        ...draft,
-                        opciones: next,
-                        respuesta_correcta: draft.respuesta_correcta === prev ? e.target.value : draft.respuesta_correcta,
-                      });
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {draft.tipo === "verdadero_falso" && (
-            <div>
-              <Label>Respuesta correcta</Label>
-              <Select value={draft.respuesta_correcta} onValueChange={(v) => setDraft({ ...draft, respuesta_correcta: v })}>
-                <SelectTrigger><SelectValue placeholder="Selecciona" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="verdadero">Verdadero</SelectItem>
-                  <SelectItem value="falso">Falso</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {draft.tipo === "respuesta_corta" && (
-            <div>
-              <Label>Respuesta esperada (referencia)</Label>
-              <Input value={draft.respuesta_correcta} onChange={(e) => setDraft({ ...draft, respuesta_correcta: e.target.value })} />
-            </div>
-          )}
-
-          <Button type="button" onClick={addQuestion}>
-            <Plus className="mr-2 h-4 w-4" /> Agregar pregunta
-          </Button>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cerrar</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

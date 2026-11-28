@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { Search, CheckCircle2, FileText, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { fetchStaffQuestions } from "@/lib/assessment-questions";
 
 type CalificacionesSearch = { assessmentId?: string; submissionId?: string };
 
@@ -140,14 +141,7 @@ function DocenteCalificaciones() {
   const questionsQ = useQuery({
     queryKey: ["calif-questions", editing?.assessment_id],
     enabled: !!editing?.assessment_id,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("assessment_questions")
-        .select("id, enunciado, tipo, respuesta_correcta, puntaje, orden")
-        .eq("assessment_id", editing!.assessment_id)
-        .order("orden");
-      return data ?? [];
-    },
+    queryFn: () => fetchStaffQuestions(editing!.assessment_id),
   });
 
   const assessmentById = useMemo(() => {
@@ -425,7 +419,11 @@ function DocenteCalificaciones() {
                   </div>
                 )}
 
-                {!archivoUrl && !comentario && (questionsQ.data ?? []).length === 0 && (
+                {questionsQ.isError && (
+                  <p className="mt-2 text-destructive">No se pudieron cargar las preguntas.</p>
+                )}
+
+                {!archivoUrl && !comentario && questionsQ.isSuccess && questionsQ.data.length === 0 && (
                   <p className="mt-2 text-muted-foreground">La entrega no incluye documento ni respuestas.</p>
                 )}
               </div>
