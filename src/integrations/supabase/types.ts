@@ -2858,7 +2858,6 @@ export type Database = {
         }[]
       }
       audit_trunc: { Args: { v: Json }; Returns: Json }
-      email_registrado: { Args: { p_email: string }; Returns: boolean }
       can_review_program: {
         Args: { _programa_id: string; _user_id: string }
         Returns: boolean
@@ -2882,6 +2881,7 @@ export type Database = {
         Returns: boolean
       }
       email_queue_dispatch: { Args: never; Returns: undefined }
+      email_registrado: { Args: { p_email: string }; Returns: boolean }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
