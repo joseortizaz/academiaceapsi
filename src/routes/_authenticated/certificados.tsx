@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Award, Eye, ExternalLink } from "lucide-react";
 import { CertificatePreviewDialog } from "@/components/CertificatePreviewDialog";
+import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import { buildVerifyUrl } from "@/lib/certificate-pdf";
 import { registrarActividad } from "@/lib/audit-client";
 import type { CertificateTemplateData } from "@/components/CertificateTemplate";
@@ -120,6 +121,7 @@ function MisCertificados() {
                     </p>
                   </div>
                 </div>
+                {canDownloadCertificate(cert.estado) && <InAppBrowserNotice className="mt-4" />}
                 <div className="mt-4 flex gap-2">
                   {canDownloadCertificate(cert.estado) ? <>
                   <Button size="sm" className="flex-1" onClick={() => openPreview(cert)}>

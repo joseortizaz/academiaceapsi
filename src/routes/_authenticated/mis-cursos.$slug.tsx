@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CertificatePreviewDialog } from "@/components/CertificatePreviewDialog";
+import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import { buildVerifyUrl } from "@/lib/certificate-pdf";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, Circle, Video, Download, Award, Lock, Radio,
@@ -629,6 +630,9 @@ function CursoPlayer() {
                   <Download className="mr-2 h-4 w-4" />
                   Ver / descargar certificado
                 </Button>
+              ) : null}
+              {certificate && canDownloadCertificate(certificate.estado) ? (
+                <InAppBrowserNotice className="mt-3" />
               ) : certificate?.estado === "pendiente_aprobacion" ? (
                 <div role="status" className="mt-3 rounded-lg bg-accent/20 p-3 text-sm text-accent-foreground">
                   Tu certificado está en revisión por el equipo académico. Te avisaremos cuando esté listo para descargar.

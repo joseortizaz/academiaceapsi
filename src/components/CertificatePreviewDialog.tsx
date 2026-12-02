@@ -5,6 +5,7 @@ import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { CertificateTemplate, type CertificateTemplateData } from "./CertificateTemplate";
 import { exportCertificateNodeToPDF } from "@/lib/certificate-pdf";
+import { InAppBrowserNotice } from "./InAppBrowserNotice";
 
 interface Props {
   open: boolean;
@@ -57,6 +58,7 @@ export function CertificatePreviewDialog({ open, onOpenChange, data }: Props) {
               </div>
             </div>
 
+            <InAppBrowserNotice />
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Cerrar

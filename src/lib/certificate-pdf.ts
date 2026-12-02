@@ -17,7 +17,37 @@ export async function exportCertificateNodeToPDF(node: HTMLElement, fileName: st
   const w = pdf.internal.pageSize.getWidth();
   const h = pdf.internal.pageSize.getHeight();
   pdf.addImage(imgData, "JPEG", 0, 0, w, h, undefined, "FAST");
-  pdf.save(fileName);
+
+  const blob = pdf.output("blob");
+
+  // 1) Web Share API con archivos: lo más confiable en móvil (hoja nativa "Guardar/Compartir").
+  const nav = typeof navigator !== "undefined" ? (navigator as any) : null;
+  if (nav && typeof nav.canShare === "function" && typeof nav.share === "function") {
+    try {
+      const file = new File([blob], fileName, { type: "application/pdf" });
+      if (nav.canShare({ files: [file] })) {
+        await nav.share({ files: [file], title: fileName });
+        return;
+      }
+    } catch (err) {
+      // El usuario canceló la hoja de compartir: no es un error.
+      if ((err as DOMException)?.name === "AbortError") return;
+      // Otro error: seguir con el fallback.
+    }
+  }
+
+  // 2) Descarga clásica por <a download> (desktop, Android Chrome).
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  // 3) Abre también el PDF en el visor nativo (Safari/iOS y navegadores que ignoran download).
+  window.open(blobUrl, "_blank");
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
 }
 
 export function buildVerifyUrl(code: string) {
