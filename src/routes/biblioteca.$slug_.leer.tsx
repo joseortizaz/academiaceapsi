@@ -216,7 +216,7 @@ function LectorPage() {
         document_id: doc.id,
         pagina: a.pagina,
         color: a.color,
-        rects: a.rects as unknown as Json,
+        rects: a.rects as unknown as NonNullable<Json>,
         texto: a.texto,
         nota: a.nota,
       })

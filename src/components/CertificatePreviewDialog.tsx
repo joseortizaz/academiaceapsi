@@ -42,7 +42,7 @@ export function CertificatePreviewDialog({ open, onOpenChange, data }: Props) {
 
         {data && (
           <>
-            {/* Contenedor escalado para preview */}
+            {/* Contenedor escalado SOLO para la previsualización visual — ya no lleva el ref */}
             <div className="overflow-auto rounded-lg border bg-muted/30 p-4">
               <div
                 style={{
@@ -54,8 +54,16 @@ export function CertificatePreviewDialog({ open, onOpenChange, data }: Props) {
                   marginRight: -630,
                 }}
               >
-                <CertificateTemplate ref={nodeRef} {...data} />
+                <CertificateTemplate {...data} />
               </div>
+            </div>
+
+            {/* Copia oculta, SIN transform, a tamaño real, fuera del viewport: es la que
+                se captura para el PDF. No usar display:none (html2canvas no puede medir
+                el layout de un nodo con display:none) ni visibility:hidden — solo se saca
+                del viewport con un position fijo y left negativo. */}
+            <div style={{ position: "fixed", top: 0, left: -99999, pointerEvents: "none" }} aria-hidden="true">
+              <CertificateTemplate ref={nodeRef} {...data} />
             </div>
 
             <InAppBrowserNotice />
