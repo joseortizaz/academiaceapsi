@@ -15,6 +15,7 @@ import {
   Users,
   HelpCircle,
   BookMarked,
+  Library,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NotificationsBell } from "@/components/NotificationsBell";
@@ -33,6 +34,7 @@ const nav = [
   { to: "/docente/evaluaciones", label: "Evaluaciones", icon: FileCheck },
   { to: "/docente/calificaciones", label: "Calificaciones", icon: ClipboardCheck },
   { to: "/docente/comunidad", label: "Comunidad", icon: MessagesSquare },
+  { to: "/biblioteca", label: "Biblioteca", icon: Library },
   { to: "/docente/cuenta", label: "Mi Cuenta", icon: UserCog },
 ];
 

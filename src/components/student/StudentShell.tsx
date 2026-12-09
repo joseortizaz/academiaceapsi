@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   LayoutDashboard, BookOpen, ClipboardCheck, Award, UserCog, LogOut,
-  GraduationCap, Receipt, HelpCircle,
+  GraduationCap, Receipt, HelpCircle, Library,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NotificationsBell } from "@/components/NotificationsBell";
@@ -23,6 +23,7 @@ const nav: NavItem[] = [
   { to: "/mis-cursos", label: "Mis Cursos", icon: BookOpen },
   { to: "/estudiante/evaluaciones", label: "Evaluaciones", icon: ClipboardCheck },
   { to: "/certificados", label: "Certificados", icon: Award },
+  { to: "/biblioteca", label: "Biblioteca", icon: Library },
   { to: "/estudiante/facturacion", label: "Mi Estado de Cuenta", icon: Receipt },
   { to: "/estudiante/cuenta", label: "Mi Cuenta", icon: UserCog },
 ];
