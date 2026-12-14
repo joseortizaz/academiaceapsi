@@ -6,7 +6,7 @@ import { ExternalLink, Loader2, Maximize } from "lucide-react";
 import { toast } from "sonner";
 
 type SigResult = Awaited<ReturnType<ReturnType<typeof useServerFn<typeof getMeetingSdkSignature>>>>;
-type State = "loading" | "joining" | "in-meeting" | "fallback";
+type State = "loading" | "choose" | "joining" | "in-meeting" | "fallback";
 
 // Alto (px) que la UI del SDK dibuja además del viewSize: barra superior +
 // franja de miniaturas + barra de controles inferior.
@@ -101,6 +101,7 @@ export function ZoomEmbed({ meetingRowId }: { meetingRowId: string }) {
   const [viewWidth, setViewWidth] = useState<number | null>(null);
   const [fitScale, setFitScale] = useState(1);
   const fitScaleRef = useRef(1);
+  const embedGoRef = useRef<(() => void) | null>(null);
 
   // Ajusta el alto del marco al espacio visible de la ventana para que la
   // página no se desplace y la vista de pantalla compartida use todo ese espacio.
@@ -125,7 +126,8 @@ export function ZoomEmbed({ meetingRowId }: { meetingRowId: string }) {
       window.removeEventListener("orientationchange", compute);
       document.removeEventListener("fullscreenchange", compute);
     };
-  }, []);
+    // Se re-ejecuta al salir de "choose" para medir el marco recién montado.
+  }, [state === "choose"]);
 
   // Ajuste de seguridad: si la UI del SDK aún excede el marco, la escala hacia
   // abajo (mín. 0.5) para que los controles inferiores queden visibles.
@@ -209,6 +211,14 @@ export function ZoomEmbed({ meetingRowId }: { meetingRowId: string }) {
         const sig = await sigFn({ data: { meetingRowId } });
         if (cancelled) return;
         setInfo(sig);
+        if (sig.role === 1) {
+          // Anfitrión: elige primero entre la app de Zoom o la vista embebida.
+          setState("choose");
+          await new Promise<void>((resolve) => {
+            embedGoRef.current = resolve;
+          });
+          if (cancelled) return;
+        }
         setState("joining");
 
         // Cargar el SDK vía CDN con su propio React 18 aislado en window.*
@@ -314,6 +324,73 @@ export function ZoomEmbed({ meetingRowId }: { meetingRowId: string }) {
             </Button>
           )}
           <Button variant="outline" onClick={() => location.reload()}>Reintentar</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (state === "choose" && info) {
+    const hostUrl = info.zak
+      ? `https://zoom.us/s/${info.meetingNumber}?zak=${info.zak}`
+      : info.startUrl || info.joinUrl;
+    return (
+      <div className="space-y-2">
+        <div>
+          <h2 className="text-lg font-semibold">{info.titulo}</h2>
+          <p className="text-xs text-muted-foreground">ID {info.meetingNumber} · Anfitrión</p>
+        </div>
+        <div className="mx-auto max-w-xl space-y-5 rounded-lg border bg-card p-6 text-sm">
+          <div>
+            <h3 className="text-xl font-semibold">¿Cómo quieres dar la clase?</h3>
+            <p className="mt-1 text-muted-foreground">{info.titulo}</p>
+          </div>
+          <div className="space-y-2">
+            <Button
+              size="lg"
+              className="w-full"
+              disabled={!hostUrl}
+              onClick={() => hostUrl && window.open(hostUrl, "_blank", "noopener,noreferrer")}
+            >
+              <ExternalLink className="mr-2 h-4 w-4" /> Iniciar en Zoom (recomendado)
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Se abre en la aplicación de Zoom de tu computador. Permite compartir pantalla, ver a los
+              participantes y cambiar las diapositivas con la presentación en pantalla completa. Los alumnos
+              entran desde la plataforma como siempre. Si tu navegador pregunta, permite abrir Zoom Workplace.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                embedGoRef.current?.();
+                embedGoRef.current = null;
+              }}
+            >
+              Entrar dentro de la plataforma
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Vista embebida: al compartir pantalla solo verás una miniatura de lo compartido.
+            </p>
+          </div>
+          {hostUrl && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(hostUrl);
+                  toast.success("Enlace copiado");
+                } catch {
+                  toast.error("No se pudo copiar el enlace");
+                }
+              }}
+            >
+              Copiar enlace de anfitrión
+            </Button>
+          )}
         </div>
       </div>
     );
