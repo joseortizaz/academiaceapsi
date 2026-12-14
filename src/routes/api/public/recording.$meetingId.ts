@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/public/recording/$meetingId")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: meeting } = await supabaseAdmin
           .from("zoom_meetings")
-          .select("zoom_meeting_id")
+          .select("zoom_meeting_id, recording_uuid")
           .eq("id", meetingRowId)
           .maybeSingle();
         if (!meeting?.zoom_meeting_id) {
@@ -44,7 +44,9 @@ export const Route = createFileRoute("/api/public/recording/$meetingId")({
         let files: RecordingFile[] = [];
         try {
           const rec = await zoomApi<{ recording_files?: RecordingFile[] }>(
-            `/meetings/${meeting.zoom_meeting_id}/recordings`,
+            meeting.recording_uuid
+              ? `/meetings/${encodeURIComponent(encodeURIComponent(meeting.recording_uuid))}/recordings`
+              : `/meetings/${meeting.zoom_meeting_id}/recordings`,
           );
           files = rec.recording_files ?? [];
         } catch {

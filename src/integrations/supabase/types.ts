@@ -2529,6 +2529,7 @@ export type Database = {
           recording_password: string | null
           recording_share_url: string | null
           recording_url: string | null
+          recording_uuid: string | null
           start_at: string
           status: string
           titulo: string
@@ -2554,6 +2555,7 @@ export type Database = {
           recording_password?: string | null
           recording_share_url?: string | null
           recording_url?: string | null
+          recording_uuid?: string | null
           start_at: string
           status?: string
           titulo: string
@@ -2578,6 +2580,7 @@ export type Database = {
           recording_password?: string | null
           recording_share_url?: string | null
           recording_url?: string | null
+          recording_uuid?: string | null
           start_at?: string
           status?: string
           titulo?: string

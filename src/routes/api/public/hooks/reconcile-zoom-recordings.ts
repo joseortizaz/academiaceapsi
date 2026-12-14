@@ -31,6 +31,11 @@ type RecordingsResponse = {
   recording_files?: RecordingFile[];
 };
 
+const isComplete = (r: RecordingsResponse) => {
+  const files = r.recording_files ?? [];
+  return files.length > 0 && files.every((f) => (f.status ?? "").toLowerCase() === "completed");
+};
+
 export const Route = createFileRoute("/api/public/hooks/reconcile-zoom-recordings")({
   staticData: { sitemap: false },
   server: {
@@ -78,21 +83,55 @@ export const Route = createFileRoute("/api/public/hooks/reconcile-zoom-recording
           return now - endedAt >= minAgeMin * 60_000;
         });
 
-        const results: Array<{ id: string; outcome: string; error?: string }> = [];
+        const results: Array<{
+          id: string;
+          outcome: string;
+          error?: string;
+          chosenUuid?: string | null;
+          instances?: number;
+        }> = [];
 
         for (const row of candidates) {
+          let instances = 0;
+          let chosenUuid: string | null = null;
           try {
-            const rec = await zoomApi<RecordingsResponse>(
-              `/meetings/${row.zoom_meeting_id}/recordings`,
-            );
+            let chosen: RecordingsResponse | null = null;
+            try {
+              const inst = await zoomApi<{ meetings?: Array<{ uuid: string; start_time?: string }> }>(
+                `/past_meetings/${row.zoom_meeting_id}/instances`,
+              );
+              const list = inst.meetings ?? [];
+              instances = list.length;
+              for (const m of list) {
+                if (!m.uuid) continue;
+                try {
+                  const r = await zoomApi<RecordingsResponse>(
+                    `/meetings/${encodeURIComponent(encodeURIComponent(m.uuid))}/recordings`,
+                  );
+                  if (!isComplete(r)) continue;
+                  if (!chosen || (r.duration ?? 0) > (chosen.duration ?? 0)) {
+                    chosen = r;
+                    chosenUuid = m.uuid;
+                  }
+                } catch {
+                  // 404 / sin grabación para esta instancia: ignorar
+                }
+              }
+            } catch {
+              // sin instancias: comportamiento actual
+            }
+
+            const rec =
+              chosen ??
+              (await zoomApi<RecordingsResponse>(`/meetings/${row.zoom_meeting_id}/recordings`));
             const files = rec.recording_files ?? [];
             const anyProcessing = files.some((f) => (f.status ?? "").toLowerCase() !== "completed");
             if (files.length === 0) {
-              results.push({ id: row.id, outcome: "no_recording" });
+              results.push({ id: row.id, outcome: "no_recording", chosenUuid, instances });
               continue;
             }
             if (anyProcessing) {
-              results.push({ id: row.id, outcome: "processing" });
+              results.push({ id: row.id, outcome: "processing", chosenUuid, instances });
               continue;
             }
             const mp4 =
@@ -110,14 +149,17 @@ export const Route = createFileRoute("/api/public/hooks/reconcile-zoom-recording
                 recording_share_url: rec.share_url ?? null,
                 recording_password: rec.password ?? null,
                 recording_duration_min: rec.duration ?? null,
+                ...(chosenUuid ? { recording_uuid: chosenUuid } : {}),
               })
               .eq("id", row.id);
             if (upErr) throw new Error(upErr.message);
-            results.push({ id: row.id, outcome: "updated" });
+            results.push({ id: row.id, outcome: "updated", chosenUuid, instances });
           } catch (e) {
             results.push({
               id: row.id,
               outcome: "error",
+              chosenUuid,
+              instances,
               error: e instanceof Error ? e.message : String(e),
             });
           }
